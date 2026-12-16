@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Techie.Pbx.Core.Ai;
 using Techie.Pbx.Core.Models;
 using Techie.Pbx.Core.Security;
 
@@ -114,6 +115,11 @@ namespace Techie.Pbx.Core.Data
                 case SettingsKeys.AiBargeIn:
                     if (!Toggles.IsKnown(text))
                         errors.Add($"Barge-in must be one of: {string.Join(", ", Toggles.All)}. Leave it blank for the default, which is on.");
+                    break;
+
+                case SettingsKeys.AiBargeInSensitivity:
+                    if (!BargeInSensitivity.IsKnown(text))
+                        errors.Add($"Barge-in sensitivity must be one of: {string.Join(", ", BargeInSensitivity.All)}. Leave it blank for {BargeInSensitivity.Default}.");
                     break;
 
                 case SettingsKeys.AiMediaPort:

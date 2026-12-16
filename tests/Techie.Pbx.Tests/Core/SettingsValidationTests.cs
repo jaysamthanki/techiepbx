@@ -667,6 +667,9 @@ namespace Techie.Pbx.Tests.Core
         [Theory]
         [InlineData(SettingsKeys.AiBargeIn, "on")]
         [InlineData(SettingsKeys.AiBargeIn, "off")]
+        [InlineData(SettingsKeys.AiBargeInSensitivity, "eager")]
+        [InlineData(SettingsKeys.AiBargeInSensitivity, "balanced")]
+        [InlineData(SettingsKeys.AiBargeInSensitivity, "relaxed")]
         [InlineData(SettingsKeys.AiLogTranscripts, "on")]
         [InlineData(SettingsKeys.AiLogTranscripts, "off")]
         [InlineData(SettingsKeys.AiMediaPort, "9019")]
@@ -679,6 +682,8 @@ namespace Techie.Pbx.Tests.Core
 
         [Theory]
         [InlineData(SettingsKeys.AiBargeIn, "yes")]
+        [InlineData(SettingsKeys.AiBargeInSensitivity, "sometimes")]
+        [InlineData(SettingsKeys.AiBargeInSensitivity, "100")]
         [InlineData(SettingsKeys.AiLogTranscripts, "true")]
         [InlineData(SettingsKeys.AiMediaPort, "80")]
         [InlineData(SettingsKeys.AiMediaPort, "0")]

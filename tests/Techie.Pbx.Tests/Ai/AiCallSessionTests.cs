@@ -65,11 +65,14 @@ namespace Techie.Pbx.Tests.Ai
             Func<string, AiChatReply>? answer = null,
             IReadOnlyList<(string Extension, string Name)>? targets = null,
             bool transferWorks = true,
-            string? channel = "PJSIP/callcentric-00000001")
+            string? channel = "PJSIP/callcentric-00000001",
+            int greetingFrames = 5,
+            string bargeInSensitivity = BargeInSensitivity.Balanced)
         {
             var settings = new AiSettingsSnapshot
             {
                 BargeIn = bargeIn,
+                BargeInSensitivity = bargeInSensitivity,
                 LogTranscripts = logTranscripts,
                 ElevenLabsApiKey = "test_key_0123456789abcdef",
                 ElevenLabsVoiceId = "voice1",
@@ -105,7 +108,7 @@ namespace Techie.Pbx.Tests.Ai
                     lock (this.spoken)
                         this.spoken.Add(text);
 
-                    var frames = this.spoken.Count == 1 && agent.Greeting.Length > 0 ? 5 : replyFrames;
+                    var frames = this.spoken.Count == 1 && agent.Greeting.Length > 0 ? greetingFrames : replyFrames;
                     return Task.FromResult(Clip(frames));
                 },
                 ct =>
@@ -302,13 +305,14 @@ namespace Techie.Pbx.Tests.Ai
         public async Task The_caller_speaking_over_the_agent_stops_its_speech()
         {
             var agent = Agent(greeting: "Hello, you have reached the front desk.");
-            var session = this.Session(agent, _ => "Sure.", () => "Sorry, I need billing.", replyFrames: 1);
+            var session = this.Session(agent, _ => "Sure.", () => "Sorry, I need billing.", replyFrames: 1, greetingFrames: 30);
+            session.BargeInGuard = TimeSpan.Zero;
             session.PlaybackPace = TimeSpan.FromMilliseconds(Endpointer.WindowMs);
 
             var run = session.RunAsync(this.stream, CancellationToken.None);
 
-            // The greeting is 5 frames here; interrupting after the first leaves the rest unsaid.
-            await this.stream.WaitForFramesAsync(1);
+            // The greeting is 30 frames here; interrupting once playback is under way leaves the rest unsaid.
+            await this.stream.WaitForFramesAsync(10);
             this.stream.SendAudio(Turn());
             await WaitUntil(() => this.spoken.Count == 2);
             await Task.Delay(100);
@@ -316,8 +320,61 @@ namespace Techie.Pbx.Tests.Ai
             await run.WaitAsync(TimeSpan.FromSeconds(10));
 
             Assert.Equal(2, this.spoken.Count);
-            Assert.True(this.stream.WrittenFrames.Count < 5 + 1, $"{this.stream.WrittenFrames.Count} frames were written");
+            Assert.True(this.stream.WrittenFrames.Count < 30 + 1, $"{this.stream.WrittenFrames.Count} frames were written");
             Assert.Single(this.chats);
+        }
+
+        /// <summary>
+        /// One loud 20 ms frame is a click, not somebody talking over the agent, so it does not
+        /// stop the reply (D209). It takes continuous speech — five windows at the default.
+        /// </summary>
+        [Fact]
+        public async Task A_click_does_not_stop_the_agent()
+        {
+            var agent = Agent(greeting: "Hello, you have reached the front desk.");
+            var session = this.Session(agent, _ => "Sure.", () => "Sorry, I need billing.", replyFrames: 1, greetingFrames: 30);
+            session.BargeInGuard = TimeSpan.Zero;
+            session.PlaybackPace = TimeSpan.FromMilliseconds(Endpointer.WindowMs);
+
+            var run = session.RunAsync(this.stream, CancellationToken.None);
+
+            await this.stream.WaitForFramesAsync(5);
+            this.stream.SendAudio(TestAudio.Speech(Endpointer.WindowMs));
+            await this.stream.WaitForFramesAsync(30);
+            await Task.Delay(100);
+            this.stream.CompleteInbound();
+            await run.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(1, this.spoken.Count);
+            Assert.Equal(30, this.stream.WrittenFrames.Count);
+            Assert.Empty(this.chats);
+        }
+
+        /// <summary>
+        /// The first moments of a reply are the agent's own; a caller cannot cut it off there,
+        /// where a line's echo of the agent would otherwise count as speech (D209). The guard is
+        /// stretched over the whole greeting here so the test does not race the clock.
+        /// </summary>
+        [Fact]
+        public async Task The_start_of_a_reply_cannot_be_barged_in_on()
+        {
+            var agent = Agent(greeting: "Hello, you have reached the front desk.");
+            var session = this.Session(agent, _ => "Sure.", () => "Sorry, I need billing.", replyFrames: 1, greetingFrames: 30);
+            session.BargeInGuard = TimeSpan.FromSeconds(10);
+            session.PlaybackPace = TimeSpan.FromMilliseconds(Endpointer.WindowMs);
+
+            var run = session.RunAsync(this.stream, CancellationToken.None);
+
+            // Five windows of speech — enough for the default detector — all inside the guard.
+            await this.stream.WaitForFramesAsync(1);
+            this.stream.SendAudio(TestAudio.Speech(100));
+            await this.stream.WaitForFramesAsync(30);
+            await Task.Delay(100);
+            this.stream.CompleteInbound();
+            await run.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(1, this.spoken.Count);
+            Assert.Equal(30, this.stream.WrittenFrames.Count);
         }
 
         [Fact]

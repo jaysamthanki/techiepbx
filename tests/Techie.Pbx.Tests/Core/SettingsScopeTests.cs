@@ -121,6 +121,7 @@ namespace Techie.Pbx.Tests.Core
                 new[]
                 {
                     SettingsKeys.AiBargeIn,
+                    SettingsKeys.AiBargeInSensitivity,
                     SettingsKeys.AiElevenLabsApiKey,
                     SettingsKeys.AiElevenLabsModel,
                     SettingsKeys.AiElevenLabsVoiceId,
@@ -172,6 +173,7 @@ namespace Techie.Pbx.Tests.Core
         [InlineData(SettingsKeys.AiMediaPort, SettingScope.Asterisk)]
         [InlineData(SettingsKeys.AiOpenRouterApiKey, SettingScope.App)]
         [InlineData(SettingsKeys.AiBargeIn, SettingScope.App)]
+        [InlineData(SettingsKeys.AiBargeInSensitivity, SettingScope.App)]
         [InlineData(SettingsKeys.AiLogTranscripts, SettingScope.App)]
         [InlineData(SettingsKeys.AiProvider, SettingScope.App)]
         [InlineData(SettingsKeys.AiOllamaUrl, SettingScope.App)]

@@ -13,6 +13,12 @@ namespace Techie.Pbx.Core.Ai
     {
         public bool BargeIn { get; init; } = true;
 
+        /// <summary>
+        /// How much continuous speech stops the agent mid-sentence (D209): one of
+        /// <c>BargeInSensitivity.All</c>. A value the page would refuse is the default.
+        /// </summary>
+        public string BargeInSensitivity { get; init; } = Techie.Pbx.Core.Ai.BargeInSensitivity.Default;
+
         public string ElevenLabsApiKey { get; init; } = "";
 
         public string ElevenLabsModel { get; init; } = AiSettings.DefaultTtsModel;
@@ -48,6 +54,7 @@ namespace Techie.Pbx.Core.Ai
         public static AiSettingsSnapshot From(IReadOnlyDictionary<string, string> settings) => new()
         {
             BargeIn = Toggles.Is(settings, SettingsKeys.AiBargeIn, whenUnset: true),
+            BargeInSensitivity = Sensitivity(settings),
             LogTranscripts = Toggles.Is(settings, SettingsKeys.AiLogTranscripts, whenUnset: true),
             ElevenLabsApiKey = Text(settings, SettingsKeys.AiElevenLabsApiKey, ""),
             ElevenLabsModel = Text(settings, SettingsKeys.AiElevenLabsModel, AiSettings.DefaultTtsModel),
@@ -109,7 +116,7 @@ namespace Techie.Pbx.Core.Ai
         /// that found its way into a log line must not take the customer's keys with it.
         /// </summary>
         public override string ToString() =>
-            $"AiSettingsSnapshot {{ BargeIn = {this.BargeIn}, ElevenLabsModel = {this.ElevenLabsModel}, " +
+            $"AiSettingsSnapshot {{ BargeIn = {this.BargeIn}, BargeInSensitivity = {this.BargeInSensitivity}, ElevenLabsModel = {this.ElevenLabsModel}, " +
             $"ElevenLabsVoiceId = {this.ElevenLabsVoiceId}, MediaPort = {this.MediaPort}, " +
             $"OllamaModel = {this.OllamaModel}, OllamaUrl = {this.OllamaUrl}, " +
             $"OpenRouterModel = {this.OpenRouterModel}, Provider = {this.Provider}, SttModel = {this.SttModel}, " +
@@ -127,6 +134,16 @@ namespace Techie.Pbx.Core.Ai
             var provider = Text(settings, SettingsKeys.AiProvider, AiModelProviders.Default);
 
             return AiModelProviders.IsKnown(provider) ? provider : AiModelProviders.Default;
+        }
+
+        /// <summary>A sensitivity this application knows, else the default: the page reports a bad value (D209).</summary>
+        private static string Sensitivity(IReadOnlyDictionary<string, string> settings)
+        {
+            var sensitivity = Text(settings, SettingsKeys.AiBargeInSensitivity, Techie.Pbx.Core.Ai.BargeInSensitivity.Default);
+
+            return Techie.Pbx.Core.Ai.BargeInSensitivity.IsKnown(sensitivity)
+                ? sensitivity
+                : Techie.Pbx.Core.Ai.BargeInSensitivity.Default;
         }
 
         private static string Text(IReadOnlyDictionary<string, string> settings, string key, string fallback)

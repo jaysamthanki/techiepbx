@@ -15,6 +15,7 @@ namespace Techie.Pbx.Tests.Ai
             var snapshot = AiSettingsSnapshot.From(new Dictionary<string, string>());
 
             Assert.True(snapshot.BargeIn);
+            Assert.Equal(BargeInSensitivity.Default, snapshot.BargeInSensitivity);
             Assert.True(snapshot.LogTranscripts);
             Assert.Equal(AiSettings.DefaultTtsModel, snapshot.ElevenLabsModel);
             Assert.Equal(AiSettings.DefaultSttModel, snapshot.SttModel);
@@ -28,6 +29,7 @@ namespace Techie.Pbx.Tests.Ai
             var snapshot = AiSettingsSnapshot.From(new Dictionary<string, string>
             {
                 [SettingsKeys.AiBargeIn] = Toggles.Off,
+                [SettingsKeys.AiBargeInSensitivity] = " relaxed ",
                 [SettingsKeys.AiElevenLabsApiKey] = Key,
                 [SettingsKeys.AiLogTranscripts] = Toggles.Off,
                 [SettingsKeys.AiElevenLabsVoiceId] = " voice1 ",
@@ -37,6 +39,7 @@ namespace Techie.Pbx.Tests.Ai
             });
 
             Assert.False(snapshot.BargeIn);
+            Assert.Equal(BargeInSensitivity.Relaxed, snapshot.BargeInSensitivity);
             Assert.False(snapshot.LogTranscripts);
             Assert.Equal("voice1", snapshot.ElevenLabsVoiceId);
             Assert.Equal(9100, snapshot.MediaPort);
@@ -54,6 +57,17 @@ namespace Techie.Pbx.Tests.Ai
             var snapshot = AiSettingsSnapshot.From(new Dictionary<string, string> { [SettingsKeys.AiMediaPort] = port });
 
             Assert.Equal(AiSettings.DefaultMediaPort, snapshot.MediaPort);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("sometimes")]
+        [InlineData("100")]
+        public void A_sensitivity_the_settings_page_would_refuse_is_the_default(string sensitivity)
+        {
+            var snapshot = AiSettingsSnapshot.From(new Dictionary<string, string> { [SettingsKeys.AiBargeInSensitivity] = sensitivity });
+
+            Assert.Equal(BargeInSensitivity.Default, snapshot.BargeInSensitivity);
         }
 
         [Fact]

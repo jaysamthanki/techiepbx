@@ -68,6 +68,7 @@ namespace Techie.Pbx.Core.Ai
         public const int MaxLoggedText = 500;
 
         private readonly AiAgent agent;
+        private readonly BargeInDetector bargeInDetector;
         private readonly string? channel;
         private readonly Func<IReadOnlyList<(string Role, string Content)>, string, CancellationToken, Task<AiChatReply>> chat;
         private readonly Endpointer endpointer = new();
@@ -94,6 +95,14 @@ namespace Techie.Pbx.Core.Ai
         public TimeSpan PlaybackPace { get; set; } = TimeSpan.FromMilliseconds(Endpointer.WindowMs);
 
         /// <summary>
+        /// How much of each reply plays before the caller can cut it off (D209). A phone on
+        /// speaker returns the agent's own first word, and that echo would otherwise barge in on
+        /// every reply before any real speech existed. Tests set it to zero, like
+        /// <see cref="PlaybackPace"/>.
+        /// </summary>
+        public TimeSpan BargeInGuard { get; set; } = TimeSpan.FromMilliseconds(200);
+
+        /// <summary>
         /// <paramref name="speak"/> takes the text, the TTS model and the voice ID, and returns
         /// μ-law 8 kHz bytes; <paramref name="chat"/> takes the messages and the model slug, and
         /// offers the model <paramref name="transferTargets"/> as its transfer tool.
@@ -116,6 +125,7 @@ namespace Techie.Pbx.Core.Ai
             Func<string, string, CancellationToken, Task<bool>> redirect)
         {
             this.agent = agent;
+            this.bargeInDetector = new BargeInDetector(BargeInSensitivity.RequiredMs(settings.BargeInSensitivity));
             this.channel = channel;
             this.chat = chat;
             this.findChannel = findChannel;
@@ -339,7 +349,9 @@ namespace Techie.Pbx.Core.Ai
 
         /// <summary>
         /// Takes every frame already waiting without blocking. Reports the caller gone, a barge-in
-        /// (with the loud samples), or nothing worth stopping for.
+        /// (with the speech that tripped it), or nothing worth stopping for. One loud frame is not
+        /// enough: the <see cref="BargeInDetector"/> wants continuous speech, so a click, a cough
+        /// or a breath lets the agent finish its sentence (D209).
         /// </summary>
         private Playback Drain(bool bargeIn, out short[] interruption)
         {
@@ -354,11 +366,9 @@ namespace Techie.Pbx.Core.Ai
                 if (!bargeIn || frame.Kind != AudioSocketProtocol.Kinds.Audio)
                     continue;
 
-                var samples = AudioSocketProtocol.Samples(frame.Payload);
-
-                if (Endpointer.IsSpeech(samples))
+                if (this.bargeInDetector.Add(AudioSocketProtocol.Samples(frame.Payload)))
                 {
-                    interruption = samples;
+                    interruption = this.bargeInDetector.Take();
                     return Playback.BargedIn;
                 }
             }
@@ -405,14 +415,17 @@ namespace Techie.Pbx.Core.Ai
 
         /// <summary>
         /// Writes the speech in real-time 20 ms chunks. Between chunks the caller's frames are read:
-        /// with barge-in on, the first loud one stops playback and seeds the next utterance; with
-        /// it off they are read and thrown away. Audio that queued up while the agent was thinking
-        /// is discarded first, so the caller's pause before the reply cannot cut the reply off.
+        /// with barge-in on — and after <see cref="BargeInGuard"/> — continuous speech stops playback
+        /// and seeds the next utterance; with it off they are read and thrown away. Audio that queued
+        /// up while the agent was thinking is discarded first, so the caller's pause before the reply
+        /// cannot cut the reply off.
         /// </summary>
         private async Task<Playback> PlayAsync(Stream socket, short[] pcm, bool bargeIn, CancellationToken cancellationToken)
         {
             if (this.Drain(bargeIn: false, out _) == Playback.CallerGone)
                 return Playback.CallerGone;
+
+            this.bargeInDetector.Reset();
 
             var clock = Stopwatch.StartNew();
 
@@ -423,7 +436,7 @@ namespace Techie.Pbx.Core.Ai
                 if (wait > TimeSpan.Zero)
                     await Task.Delay(wait, cancellationToken);
 
-                var heard = this.Drain(bargeIn, out var interruption);
+                var heard = this.Drain(bargeIn && clock.Elapsed >= this.BargeInGuard, out var interruption);
 
                 if (heard == Playback.CallerGone)
                     return Playback.CallerGone;

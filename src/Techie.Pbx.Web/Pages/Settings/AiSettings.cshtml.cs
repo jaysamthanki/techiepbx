@@ -317,7 +317,7 @@ namespace Techie.Pbx.Web.Pages.Settings
                 {
                     Help = "How a call behaves and what is written down about it. The media port is written into " +
                         "the dialplan, so a change to it needs an apply and an app restart.",
-                    Rows = Rows(stored, SettingsKeys.AiBargeIn, SettingsKeys.AiLogTranscripts, SettingsKeys.AiMediaPort),
+                    Rows = Rows(stored, SettingsKeys.AiBargeIn, SettingsKeys.AiBargeInSensitivity, SettingsKeys.AiLogTranscripts, SettingsKeys.AiMediaPort),
                     Title = "Conversation",
                 },
             };

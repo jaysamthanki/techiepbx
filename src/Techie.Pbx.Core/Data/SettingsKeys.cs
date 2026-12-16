@@ -1,3 +1,4 @@
+using Techie.Pbx.Core.Ai;
 using Techie.Pbx.Core.Models;
 
 namespace Techie.Pbx.Core.Data
@@ -87,6 +88,14 @@ namespace Techie.Pbx.Core.Data
         /// it listens again — cheaper, and the fallback when a site's lines echo too much.
         /// </summary>
         public const string AiBargeIn = "Ai.BargeIn";
+
+        /// <summary>
+        /// How long the caller has to talk over the agent before it stops mid-sentence (F11, D209):
+        /// one of <see cref="BargeInSensitivity.All"/>, <see cref="BargeInSensitivity.Balanced"/>
+        /// unless somebody chooses otherwise. A single click or cough never counts. Means nothing
+        /// while <see cref="AiBargeIn"/> is off.
+        /// </summary>
+        public const string AiBargeInSensitivity = "Ai.BargeInSensitivity";
 
         /// <summary>
         /// The loopback port Asterisk's <c>AudioSocket()</c> dials the media listener on, defaulting
@@ -337,6 +346,7 @@ namespace Techie.Pbx.Core.Data
         private static readonly HashSet<string> KnownKeys = new(StringComparer.Ordinal)
         {
             AiBargeIn,
+            AiBargeInSensitivity,
             AiElevenLabsApiKey,
             AiElevenLabsModel,
             AiElevenLabsVoiceId,
@@ -421,6 +431,7 @@ namespace Techie.Pbx.Core.Data
             // provider and ElevenLabs; no conf file carries them, so saving one applies nothing (F11,
             // D198, D204). The media port is the exception: the generated dialplan names it in AudioSocket().
             [AiBargeIn] = SettingScope.App,
+            [AiBargeInSensitivity] = SettingScope.App,
             [AiElevenLabsApiKey] = SettingScope.App,
             [AiElevenLabsModel] = SettingScope.App,
             [AiElevenLabsVoiceId] = SettingScope.App,

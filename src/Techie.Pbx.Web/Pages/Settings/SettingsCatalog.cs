@@ -1,6 +1,7 @@
 using System.Globalization;
 using Techie.Pbx.Asterisk.Ami;
 using Techie.Pbx.Asterisk.Config;
+using Techie.Pbx.Core.Ai;
 using Techie.Pbx.Core.Data;
 using Techie.Pbx.Core.Diagnostics;
 using Techie.Pbx.Core.Mail;
@@ -39,6 +40,14 @@ namespace Techie.Pbx.Web.Pages.Settings
                 Description = "Whether an AI agent stops speaking the moment the caller starts. On is what a conversation needs; turn it off only if the site's lines echo badly enough that the agent keeps interrupting itself.",
                 Key = SettingsKeys.AiBargeIn,
                 Sample = Toggles.On,
+            },
+            new SettingDescriptor
+            {
+                Choices = BargeInSensitivity.All,
+                Default = BargeInSensitivity.Default,
+                Description = "How much the caller has to say over the agent before it stops mid-sentence. Eager stops at the first loud sound — a click or a cough can cut it off. Balanced needs a tenth of a second of speech. Relaxed needs a quarter second, for a noisy line or a speakerphone. Means nothing while barge-in is off.",
+                Key = SettingsKeys.AiBargeInSensitivity,
+                Sample = BargeInSensitivity.Default,
             },
             new SettingDescriptor
             {

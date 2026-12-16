@@ -302,7 +302,8 @@ list (D207) — tool-capable models only, the 200 cheapest with their prices per
 the model row stays the setting. A local speech provider is planned as one more choice; it is not built.
 
 Settled in D200: speech-to-text is ElevenLabs Scribe on the same key; a call is turn-by-turn with
-barge-in on by default; and a provider failure is not a dead line — the service closes the socket so
+barge-in on by default — needing continuous speech rather than one loud frame, at a sensitivity the
+site chooses (D209) — and a provider failure is not a dead line — the service closes the socket so
 the dialplan's handoff runs, or hangs up when the agent has none.
 
 Also wrong in the bullets above: the two API keys are **not** encrypted — they are masked in the UI

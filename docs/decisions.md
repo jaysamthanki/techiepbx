@@ -4362,3 +4362,23 @@ callers were on the same agent at once. Each call now has its own identity.
   find-by-number path (`AiAgentChannel.Find`, exactly one or none) remains only as the session's
   fallback when it was given no channel; the listener always gives one, so a call it answers never
   uses it.
+
+### D209. Barge-in is continuous speech, and how much is a setting (2026-12-16, F11)
+
+Reported from a live call: the agent kept cutting itself off. The cause was mechanical, not the
+model's. Barge-in fired on **one** 20 ms frame whose RMS reached `Endpointer.SpeechRmsThreshold`
+(500) — the same test the endpointer uses to decide that somebody is talking — so a click, a
+cough, a breath or a bit of line noise ended a sentence.
+
+- **A barge-in is a run of loud windows.** `BargeInDetector` counts consecutive windows above
+  `BargeInDetector.SpeechRmsThreshold` (800, higher than the endpointer's 500: deciding that a
+  caller interrupted mid-sentence is a bigger claim than deciding that they are talking) and a
+  quiet window starts the count again, so taps spread over a second never add up.
+- **The speech that tripped it is kept** and handed back with `Take()`, seeding the next turn,
+  so the start of the caller's sentence is not thrown away.
+- **`Ai.BargeInSensitivity`** — `eager` (one window, the old behaviour), `balanced` (100 ms,
+  the default) or `relaxed` (250 ms, for a noisy line or a speakerphone) — sits next to the
+  on/off toggle on the AI settings page. App-scoped: nothing outside this process reads it.
+- **A reply cannot be barged in on for its first 200 ms** (`AiCallSession.BargeInGuard`): a
+  phone on speaker returns the agent's own first word, and that echo would otherwise count as
+  speech before the caller could have said anything.
