@@ -254,6 +254,63 @@ WebSocket the softphone registers through rides the same authenticated session
 cookie, which is why `/phone` is never reachable without it.
 
 
+## Migrating from FreePBX
+
+Moving an existing customer off FreePBX is two halves: a **read-only exporter** that runs on the
+FreePBX box and writes one tarball, and an **importer** in the web UI that reads that tarball.
+FreePBX's database and conf files are never parsed on the TNPBX side — everything about
+FreePBX 14/15/16/17 differences is absorbed once, in the exporter, on the box where the real
+data lives. The exporter changes nothing on that box; it only reads.
+
+**What it carries:** extensions with their secrets, voicemail boxes (PIN, email, attach) *and
+their messages*, custom sounds and recordings, Polycom phones with their line and key
+assignments, trunks (with secrets), outbound routes and inbound routes.
+**What it does not:** IVRs, ring groups, queues, time conditions and parking. Routes that point
+at those come through flagged as *skipped, needs manual attention*, so you rebuild them by hand
+rather than discovering them missing later.
+
+### On the FreePBX box (as root)
+
+```bash
+# The exporter is one PHP file with no dependencies. Fetch it, or copy
+# scripts/freepbx-export/export.php out of a TNPBX checkout.
+wget -O export.php https://raw.githubusercontent.com/jaysamthanki/techiepbx/main/scripts/freepbx-export/export.php
+
+# It talks to MySQL through PDO. FreePBX's own GUI needs this, so it is normally there.
+php -m | grep -i pdo_mysql
+
+# Run it. It reads the DB credentials from /etc/freepbx.conf.
+php export.php -o tnpbx-migrate.tar.gz
+```
+
+It prints what it found — extensions (with how many voicemail messages), trunks, outbound route
+patterns, inbound routes, sounds, phones — and any warnings, which are also written into
+`manifest.json`. Warnings are rows it could not represent; the export still completes, because
+a migration that half-lands and says why beats one that refuses outright. The voicemail spool is
+streamed straight into the tarball, so a box with years of messages on it is fine.
+
+Tested against FreePBX 16 / Asterisk 16 (chan_sip and pjsip mixed) and FreePBX 17 / Asterisk 22.
+
+### On the TNPBX box
+
+1. **Take a backup first** if this box has anything on it you care about (`tnpbx restore` or a
+   copy of the database): the import clears the six tables it owns — extensions, trunks, phones
+   and their keys, outbound routes, inbound routes and announcements — before anything lands.
+   Settings, users and parking are untouched, and voicemail already in the spool is never
+   deleted.
+2. Sign in, open **Import from FreePBX** (under the admin menu, `/Migration`), and upload the
+   tarball.
+3. Read the preview — it shows exactly what will be created and what will be deleted — then
+   confirm. The report afterwards says what landed and what it skipped.
+4. **Trunks arrive disabled**, so the import can be run while FreePBX is still answering calls.
+   Enable them at cutover.
+5. **Delete the tarball from both boxes when you are done.** It contains every extension and
+   trunk secret in plain text; TNPBX deletes its own copy once the import finishes, but the one
+   you downloaded to move it does not delete itself.
+
+A re-run is clean — it clears and lands the same rows again — so a retry after a failure does
+not leave half an import behind.
+
 ## Updating
 
 To move an existing install to the latest release, download the two tarballs and
