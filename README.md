@@ -53,8 +53,14 @@ the machine's size and performance, up to about 20 minutes.
 This builds Asterisk 22 from source (with bundled pjproject), creates the `asterisk`
 and `tnpbx` system users, prepares `/etc/asterisk` (setgid `root:asterisk`) so the
 unprivileged web app can write generated config, installs the voicemail/transcription
-tooling and the music-on-hold tracks, and leaves `asterisk.service` enabled but
-**stopped** — there is no config for it to read until the app's first apply.
+tooling and the music-on-hold tracks, installs **polkit** (which is what lets the web
+app start and restart `asterisk.service` from the UI, once `app-deploy.sh` has written
+the rule), and leaves `asterisk.service` enabled but **stopped** — there is no config
+for it to read until the app's first apply.
+
+If a box was prepared before polkit was added to this script, the web UI's Start and
+Restart buttons answer *Access denied*: `apt-get install -y polkitd && systemctl start
+polkit` fixes it with no redeploy.
 
 Optional but recommended, for brute-force protection:
 

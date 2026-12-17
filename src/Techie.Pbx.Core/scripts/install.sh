@@ -155,6 +155,14 @@ log "system clock: $(date -u)"
 # script transcodes and the upload form converts (D122), sqlite3 for looking at the database by
 # hand, curl and ca-certificates for outbound HTTPS, python3 for the voicemail mailcmd script
 # (D126) — a Debian standard install has it, but a minimal cloud image may not.
+#
+# polkitd is the one package here that nothing else pulls in. It authorises the single systemd
+# action the web application is allowed to ask for — start, stop and restart of
+# asterisk.service (D33) — through the rule app-deploy.sh writes later. Without the daemon that
+# rule is inert, and every Start/Restart on the Settings page fails with systemctl exit 4,
+# "Access denied", on a box that otherwise looks healthy. Debian calls the package polkitd from
+# bookworm onwards (policykit-1 before that), and --no-install-recommends means nothing brings
+# it in for us.
 
 case "${VERSION_ID:-13}" in
   12) ICU_PACKAGE="libicu72" ;;
@@ -168,7 +176,17 @@ run apt-get install -y -q --no-install-recommends \
   build-essential pkg-config ca-certificates wget curl bzip2 patch openssl procps iproute2 \
   libedit-dev libjansson-dev libxml2-dev uuid-dev libsqlite3-dev libssl-dev \
   libncurses-dev libsrtp2-dev \
+  polkitd \
   ffmpeg sqlite3 python3 "${ICU_PACKAGE}"
+
+# polkit.service is static and D-Bus activated, so installing it is enough — but only once it is
+# running, and a failed start would otherwise show up much later as an access-denied in the UI.
+# Starting it here also proves the install worked.
+if ! systemctl is-active --quiet polkit; then
+  run systemctl start polkit ||
+    warn "polkit is installed but would not start: Start/Restart on the Settings page will answer 'Access denied' until it does"
+fi
+log "polkit: $(systemctl is-active polkit 2>/dev/null || echo 'not running')"
 
 # --- 4. users, groups and directories ----------------------------------------
 # The layout proven on the lab VM (D94). The web process never runs as root and never uses
@@ -635,7 +653,8 @@ Deliberately NOT done:
     autoload every module it has, which is the opposite of what we want.
   * Asterisk sample configuration ("make samples") is NOT installed, for the
     same reason.
-  * No polkit rule for restarting asterisk.service   (comes with the app deploy)
+  * No polkit rule for restarting asterisk.service   (polkitd itself is installed above;
+                                                      the rule comes with the app deploy)
   * The Helper is installed and enabled but NOT running: its binary arrives
     with app-deploy.sh, which starts it (D142).
   * No firewall rules are loaded yet. The helper applies them when an admin
